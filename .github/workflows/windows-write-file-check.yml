@@ -1,0 +1,41 @@
+name: write_file Windows check
+
+on:
+  push:
+    branches:
+      - ci/windows-write-file-check
+
+permissions:
+  contents: read
+
+jobs:
+  write-file-tests:
+    name: ${{ matrix.code }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    # main is expected to fail on Windows; that is the bug the PR fixes.
+    continue-on-error: ${{ matrix.code == 'upstream main' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        code: [upstream main, PR 2489]
+        include:
+          - code: upstream main
+            repository: kubernetes-sigs/agent-sandbox
+            ref: main
+          - code: PR 2489
+            repository: VanshajPoonia/agent-sandbox
+            ref: fix/write-file-posix-dir
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: examples/sandboxed-tools/go.mod
+      - name: Show the commit under test
+        run: git log -1 --format="%H %s"
+      - name: Run the write_file tests
+        working-directory: examples/sandboxed-tools
+        run: go test ./pkg/tools/ -run TestWriteFile -v
